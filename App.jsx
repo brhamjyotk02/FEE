@@ -1,201 +1,151 @@
-import React, { useState } from 'react';
-import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
-import {
-  addToCart,
-  clearCart,
-  decreaseQuantity,
-  increaseQuantity,
-  removeFromCart,
-} from './cartSlice.js';
+import React, { useEffect, useState } from 'react';
 
-const products = [
-  { id: 1, name: 'Canvas Backpack', price: 999, category: 'Accessories', image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=600&q=80' },
-  { id: 2, name: 'Classic Watch', price: 1399, category: 'Accessories', image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=600&q=80' },
-  { id: 3, name: 'Wireless Headphones', price: 1899, category: 'Electronics', image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=600&q=80' },
-  { id: 4, name: 'Sunglasses', price: 699, category: 'Accessories', image: 'https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=600&q=80' },
-  { id: 5, name: 'Coffee Mug', price: 399, category: 'Home', image: 'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=600&q=80' },
-  { id: 6, name: 'Running Shoes', price: 1599, category: 'Clothing', image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=600&q=80' },
-  { id: 7, name: 'Desk Plant', price: 499, category: 'Home', image: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=600&q=80' },
-  { id: 8, name: 'Notebook', price: 250, category: 'Home', image: 'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=600&q=80' },
-];
+const CURRENT_STUDENT = 'Brhamjyot kaur';
+const STORAGE_KEY = 'universityComplaints';
+const categories = ['Classroom', 'Lab', 'Wi-Fi', 'Washroom', 'Other'];
+const priorities = ['Low', 'Medium', 'High'];
+const statuses = ['Pending', 'In Progress', 'Resolved'];
 
-function Navbar() {
-  const itemCount = useSelector((state) =>
-    state.cart.items.reduce((total, item) => total + item.quantity, 0),
-  );
-
-  return (
-    <nav className="navbar">
-      <Link className="brand" to="/">My Little Shop</Link>
-      <div className="nav-links">
-        <NavLink to="/" end>Home</NavLink>
-        <NavLink to="/products">Products</NavLink>
-        <NavLink to="/about">About</NavLink>
-        <NavLink to="/cart">Cart ({itemCount})</NavLink>
-      </div>
-    </nav>
-  );
+function readComplaints() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+  } catch {
+    return [];
+  }
 }
 
-function Home() {
-  const navigate = useNavigate();
-  return (
-    <main className="container welcome">
-      <h1>Welcome to My Little Shop</h1>
-      <p>Created by Brhamjyot to provide a delightful shopping experience to everyone around the world.</p>
-      <button onClick={() => navigate('/products')}>Browse products</button>{' '}
-      <button className="secondary" onClick={() => navigate('/cart')}>Go to cart</button>
-    </main>
-  );
-}
-
-function Products() {
-  const dispatch = useDispatch();
+function App() {
+  const [complaints, setComplaints] = useState(readComplaints);
   const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('All');
-  const [message, setMessage] = useState('');
-  const categories = ['All', ...new Set(products.map((product) => product.category))];
-  const shownProducts = products.filter((product) =>
-    product.name.toLowerCase().includes(search.toLowerCase()) &&
-    (category === 'All' || product.category === category),
-  );
+  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [priorityFilter, setPriorityFilter] = useState('All');
+  const [myComplaintsOnly, setMyComplaintsOnly] = useState(false);
+  const [formError, setFormError] = useState('');
 
-  function addProduct(product) {
-    dispatch(addToCart(product));
-    setMessage(`${product.name} added to your cart!`);
-    window.clearTimeout(window.addToCartMessageTimer);
-    window.addToCartMessageTimer = window.setTimeout(() => setMessage(''), 2500);
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(complaints));
+  }, [complaints]);
+
+  function submitComplaint(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const description = formData.get('description').trim();
+
+    if (description.length < 20) {
+      setFormError('Description must be at least 20 characters long.');
+      return;
+    }
+
+    const complaint = {
+      id: `${Date.now()}-${Math.random()}`,
+      studentName: formData.get('studentName').trim(),
+      title: formData.get('title').trim(),
+      category: formData.get('category'),
+      description,
+      priority: formData.get('priority'),
+      status: 'Pending',
+      createdAt: Date.now(),
+    };
+
+    setComplaints((current) => [complaint, ...current]);
+    setFormError('');
+    form.reset();
+    form.elements.studentName.value = CURRENT_STUDENT;
   }
 
-  return (
-    <main className="container">
-      <h1>Products</h1>
-      <div className="filters">
-        <input
-          aria-label="Search products"
-          placeholder="Search products..."
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <select aria-label="Filter by category" value={category} onChange={(event) => setCategory(event.target.value)}>
-          {categories.map((item) => <option key={item}>{item}</option>)}
-        </select>
-      </div>
-      {message && <p className="notice" role="status">{message}</p>}
-      <div className="product-grid">
-        {shownProducts.map((product) => (
-          <article className="product-card" key={product.id}>
-            <img src={product.image} alt={product.name} />
-            <h2>{product.name}</h2>
-            <p className="muted">{product.category}</p>
-            <p>₹{product.price.toFixed(2)}</p>
-            <button onClick={() => addProduct(product)}>Add to Cart</button>
-          </article>
-        ))}
-      </div>
-      {shownProducts.length === 0 && <p>No products found.</p>}
-    </main>
-  );
-}
-
-function Cart() {
-  const items = useSelector((state) => state.cart.items);
-  const dispatch = useDispatch();
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const navigate = useNavigate();
-
-  if (items.length === 0) {
-    return <main className="container"><h1>Your Cart</h1><p>Your cart is empty.</p><Link to="/products">Browse products</Link></main>;
+  function updateStatus(id, nextStatus) {
+    setComplaints((current) => current.map((complaint) => {
+      if (complaint.id !== id || complaint.status === 'Resolved') return complaint;
+      if (nextStatus === 'Pending' && complaint.status === 'Resolved') return complaint;
+      return { ...complaint, status: nextStatus };
+    }));
   }
 
+  const visibleComplaints = complaints
+    .filter((complaint) => complaint.studentName.toLowerCase().includes(search.toLowerCase()))
+    .filter((complaint) => categoryFilter === 'All' || complaint.category === categoryFilter)
+    .filter((complaint) => priorityFilter === 'All' || complaint.priority === priorityFilter)
+    .filter((complaint) => !myComplaintsOnly || complaint.studentName.toLowerCase() === CURRENT_STUDENT.toLowerCase())
+    .sort((a, b) => b.createdAt - a.createdAt);
+
+  const pendingCount = complaints.filter((complaint) => complaint.status === 'Pending').length;
+  const inputStyle = { padding: '8px', margin: '4px 0 12px', width: '100%', boxSizing: 'border-box' };
+  const sectionStyle = { border: '1px solid #ddd', borderRadius: '8px', padding: '16px', marginBottom: '16px' };
+
   return (
-    <main className="container">
-      <h1>Your Cart</h1>
-      {items.map((item) => (
-        <div className="cart-item" key={item.id}>
-          <img src={item.image} alt={item.name} />
-          <div className="cart-details">
-            <h2>{item.name}</h2>
-            <p>₹{item.price.toFixed(2)} each</p>
-            <div className="quantity">
-              <button className="secondary" aria-label={`Decrease ₹{item.name}`} onClick={() => dispatch(decreaseQuantity(item.id))}>−</button>
-              <span>{item.quantity}</span>
-              <button className="secondary" aria-label={`Increase ₹{item.name}`} onClick={() => dispatch(increaseQuantity(item.id))}>+</button>
-              <button className="text-button" onClick={() => dispatch(removeFromCart(item.id))}>Remove</button>
-            </div>
-          </div>
-          <strong>₹{(item.price * item.quantity).toFixed(2)}</strong>
+    <main style={{ maxWidth: '900px', margin: '24px auto', padding: '0 16px', fontFamily: 'Arial, sans-serif', color: '#222' }}>
+      <h1>Campus Complaint Dashboard</h1>
+      <p>User: <strong>{CURRENT_STUDENT}</strong></p>
+      <p><strong>Pending complaints: {pendingCount}</strong></p>
+
+      <section style={sectionStyle}>
+        <h2>Submit a complaint</h2>
+        <form onSubmit={submitComplaint}>
+          <label>Student name<input style={inputStyle} name="studentName" defaultValue={CURRENT_STUDENT} required /></label>
+          <label>Complaint title<input style={inputStyle} name="title" required /></label>
+          <label>Category
+            <select style={inputStyle} name="category" defaultValue="Classroom">
+              {categories.map((category) => <option key={category}>{category}</option>)}
+            </select>
+          </label>
+          <label>Description<textarea style={{ ...inputStyle, minHeight: '90px' }} name="description" required minLength={20} /></label>
+          <label>Priority
+            <select style={inputStyle} name="priority" defaultValue="Medium">
+              {priorities.map((priority) => <option key={priority}>{priority}</option>)}
+            </select>
+          </label>
+          {formError && <p role="alert" style={{ color: '#b42318' }}>{formError}</p>}
+          <button type="submit">Submit complaint</button>
+        </form>
+      </section>
+
+      <section style={sectionStyle}>
+        <h2>Complaints</h2>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
+          <input aria-label="Search by student name" placeholder="Search student name" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <select aria-label="Filter by category" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
+            <option>All</option>
+            {categories.map((category) => <option key={category}>{category}</option>)}
+          </select>
+          <select aria-label="Filter by priority" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
+            <option>All</option>
+            {priorities.map((priority) => <option key={priority}>{priority}</option>)}
+          </select>
+          <button type="button" onClick={() => setMyComplaintsOnly((current) => !current)}>
+            {myComplaintsOnly ? 'Show all complaints' : 'Show my complaints'}
+          </button>
         </div>
-      ))}
-      <div className="cart-total">
-        <strong>Total: ₹{total.toFixed(2)}</strong>
-        <div>
-          <button className="secondary" onClick={() => dispatch(clearCart())}>Clear cart</button>{' '}
-          <button onClick={() => navigate('/checkout')}>Checkout</button>
-        </div>
-      </div>
+
+        {complaints.length === 0 ? (
+          <p>No complaints yet. Be the first to report a campus problem!</p>
+        ) : visibleComplaints.length === 0 ? (
+          <p>No complaints match these filters.</p>
+        ) : (
+          visibleComplaints.map((complaint) => (
+            <article key={complaint.id} style={{ borderTop: '1px solid #ddd', padding: '12px 0' }}>
+              <h3>{complaint.title}</h3>
+              <p><strong>{complaint.studentName}</strong> · {complaint.category} · {complaint.priority} priority</p>
+              <p>{complaint.description}</p>
+              <p>Submitted: {new Date(complaint.createdAt).toLocaleString()}</p>
+              <label>Status: {' '}
+                <select
+                  aria-label={`Status for ${complaint.title}`}
+                  value={complaint.status}
+                  disabled={complaint.status === 'Resolved'}
+                  onChange={(event) => updateStatus(complaint.id, event.target.value)}
+                >
+                  {statuses
+                    .filter((status) => complaint.status !== 'Resolved' || status !== 'Pending')
+                    .map((status) => <option key={status}>{status}</option>)}
+                </select>
+              </label>
+            </article>
+          ))
+        )}
+      </section>
     </main>
   );
 }
 
-function About() {
-  return (
-    <main className="container">
-      <h1>About My Little Shop</h1>
-      <p>We are a small shop for useful, cheerful things. We carefully pick simple products that make everyday life a little better.</p>
-      <Link to="/">Back to Home</Link>
-    </main>
-  );
-}
-
-function Checkout() {
-  const items = useSelector((state) => state.cart.items);
-  const dispatch = useDispatch();
-  const navigate = useNavigate();
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-
-  if (items.length === 0) {
-    return <main className="container"><h1>Checkout</h1><p>Your cart is empty.</p><Link to="/products">Browse products</Link></main>;
-  }
-
-  function placeOrder() {
-    dispatch(clearCart());
-    navigate('/order-complete');
-  }
-
-  return (
-    <main className="container">
-      <h1>Checkout</h1>
-      <p>Order summary</p>
-      {items.map((item) => <p key={item.id}>{item.name} × {item.quantity} — ₹{(item.price * item.quantity).toFixed(2)}</p>)}
-      <h2>Total: ₹{total.toFixed(2)}</h2>
-      <button onClick={placeOrder}>Place order</button>
-    </main>
-  );
-}
-
-function OrderComplete() {
-  return <main className="container"><h1>Thank you!</h1><p>Your order has been placed.</p><Link to="/">Back to Home</Link></main>;
-}
-
-function NotFound() {
-  return <main className="container"><h1>404 — Page not found</h1><Link to="/">Back to Home</Link></main>;
-}
-
-export default function App() {
-  return (
-    <>
-      <Navbar />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/products" element={<Products />} />
-        <Route path="/cart" element={<Cart />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/order-complete" element={<OrderComplete />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </>
-  );
-}
+export default App;
